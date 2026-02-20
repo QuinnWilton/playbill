@@ -28,10 +28,7 @@ defmodule Playbill.Commands.Extract do
           ""
 
         %{deps: deps} ->
-          dep_str =
-            deps
-            |> Enum.map(fn {name, version} -> "#{name}:#{version}" end)
-            |> Enum.join(",")
+          dep_str = Enum.map_join(deps, ",", fn {name, version} -> "#{name}:#{version}" end)
 
           " --deps #{shell_escape(dep_str)}"
       end

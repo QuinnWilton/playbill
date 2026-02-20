@@ -1,7 +1,7 @@
 defmodule Playbill.Commands.Helpers do
   @moduledoc false
 
-  alias Playbill.{Serializer}
+  alias Playbill.Serializer
 
   @doc """
   Reads a notebook from disk, applies a transformation, and writes it back.

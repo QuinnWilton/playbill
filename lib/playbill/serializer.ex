@@ -58,11 +58,9 @@ defmodule Playbill.Serializer do
 
   defp encode_setup(%{deps: deps, code: code}) do
     install_lines =
-      deps
-      |> Enum.map(fn {name, version} ->
+      Enum.map_join(deps, ",\n", fn {name, version} ->
         "  {#{inspect(name)}, #{inspect(version)}}"
       end)
-      |> Enum.join(",\n")
 
     install_code = "Mix.install([\n#{install_lines}\n])"
 

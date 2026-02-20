@@ -1,7 +1,7 @@
 defmodule Playbill.CommandsTest do
   use ExUnit.Case, async: true
 
-  alias Playbill.Commands.{Init, Section, Note, Code, Mermaid, Pop, Show, Table, Extract}
+  alias Playbill.Commands.{Code, Extract, Init, Mermaid, Note, Pop, Section, Show, Table}
   alias Playbill.Serializer
 
   @moduletag :tmp_dir

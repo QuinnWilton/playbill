@@ -8,17 +8,17 @@ defmodule Playbill.CLI do
   """
 
   alias Playbill.Commands.{
-    Init,
-    Section,
-    Note,
     Code,
     Exec,
-    Table,
+    Extract,
+    Init,
     Mermaid,
+    Note,
     Pop,
-    Verify,
+    Section,
     Show,
-    Extract
+    Table,
+    Verify
   }
 
   @help_text """
@@ -150,27 +150,23 @@ defmodule Playbill.CLI do
 
   @doc "Runs the CLI and returns an exit code."
   @spec run([String.t()]) :: non_neg_integer()
-  def run(argv) do
-    case argv do
-      ["--help" | _] -> help()
-      ["-h" | _] -> help()
-      ["--version" | _] -> version()
-      ["init" | args] -> cmd_init(args)
-      ["section" | args] -> cmd_section(args)
-      ["note" | args] -> cmd_note(args)
-      ["code" | args] -> cmd_code(args)
-      ["exec" | args] -> cmd_exec(args)
-      ["table" | args] -> cmd_table(args)
-      ["mermaid" | args] -> cmd_mermaid(args)
-      ["pop" | args] -> cmd_pop(args)
-      ["verify" | args] -> cmd_verify(args)
-      ["show" | args] -> cmd_show(args)
-      ["extract" | args] -> cmd_extract(args)
-      ["help" | _] -> help()
-      [] -> help()
-      [unknown | _] -> error("unknown command: #{unknown}")
-    end
-  end
+  def run(["--help" | _]), do: help()
+  def run(["-h" | _]), do: help()
+  def run(["--version" | _]), do: version()
+  def run(["help" | _]), do: help()
+  def run([]), do: help()
+  def run(["init" | args]), do: cmd_init(args)
+  def run(["section" | args]), do: cmd_section(args)
+  def run(["note" | args]), do: cmd_note(args)
+  def run(["code" | args]), do: cmd_code(args)
+  def run(["exec" | args]), do: cmd_exec(args)
+  def run(["table" | args]), do: cmd_table(args)
+  def run(["mermaid" | args]), do: cmd_mermaid(args)
+  def run(["pop" | args]), do: cmd_pop(args)
+  def run(["verify" | args]), do: cmd_verify(args)
+  def run(["show" | args]), do: cmd_show(args)
+  def run(["extract" | args]), do: cmd_extract(args)
+  def run([unknown | _]), do: error("unknown command: #{unknown}")
 
   # --- Commands ---
 
