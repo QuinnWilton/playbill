@@ -77,10 +77,7 @@ defmodule Playbill.Executor do
   defp setup_code(%Notebook{setup: nil}), do: nil
 
   defp setup_code(%Notebook{setup: %{deps: deps, code: extra}}) do
-    install_lines =
-      Enum.map_join(deps, ",\n", fn {name, version} ->
-        "  {#{inspect(name)}, #{inspect(version)}}"
-      end)
+    install_lines = Enum.map_join(deps, ",\n", &Notebook.format_dep/1)
 
     install = "Mix.install([\n#{install_lines}\n])"
 

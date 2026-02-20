@@ -15,7 +15,7 @@ defmodule Playbill.Notebook do
 
   @type setup :: %{deps: [dep()], code: String.t() | nil}
 
-  @type dep :: {atom(), String.t()}
+  @type dep :: {atom(), String.t() | keyword()}
 
   @type entry ::
           {:section, String.t()}
@@ -64,5 +64,16 @@ defmodule Playbill.Notebook do
       {:code, code, output} -> [{code, output}]
       _ -> []
     end)
+  end
+
+  @doc "Formats a dependency tuple as a Mix.install line."
+  @spec format_dep(dep()) :: String.t()
+  def format_dep({name, version}) when is_atom(name) and is_binary(version) do
+    "  {#{inspect(name)}, #{inspect(version)}}"
+  end
+
+  def format_dep({name, opts}) when is_atom(name) and is_list(opts) do
+    formatted_opts = Enum.map_join(opts, ", ", fn {k, v} -> "#{k}: #{inspect(v)}" end)
+    "  {#{inspect(name)}, #{formatted_opts}}"
   end
 end

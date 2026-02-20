@@ -19,7 +19,7 @@ defmodule Playbill.Commands.Extract do
   end
 
   defp init_command(path, notebook) do
-    deps_flag =
+    deps_flags =
       case notebook.setup do
         nil ->
           ""
@@ -28,12 +28,49 @@ defmodule Playbill.Commands.Extract do
           ""
 
         %{deps: deps} ->
-          dep_str = Enum.map_join(deps, ",", fn {name, version} -> "#{name}:#{version}" end)
+          {version_deps, keyword_deps} =
+            Enum.split_with(deps, fn {_name, v} -> is_binary(v) end)
 
-          " --deps #{shell_escape(dep_str)}"
+          {path_deps, git_deps} =
+            Enum.split_with(keyword_deps, fn {_name, opts} -> Keyword.has_key?(opts, :path) end)
+
+          flags = ""
+
+          flags =
+            case version_deps do
+              [] ->
+                flags
+
+              _ ->
+                dep_str = Enum.map_join(version_deps, ",", fn {name, ver} -> "#{name}:#{ver}" end)
+                flags <> " --deps #{shell_escape(dep_str)}"
+            end
+
+          flags =
+            case path_deps do
+              [] ->
+                flags
+
+              _ ->
+                dep_str =
+                  Enum.map_join(path_deps, ",", fn {name, opts} -> "#{name}:#{opts[:path]}" end)
+
+                flags <> " --path-deps #{shell_escape(dep_str)}"
+            end
+
+          case git_deps do
+            [] ->
+              flags
+
+            _ ->
+              dep_str =
+                Enum.map_join(git_deps, ",", fn {name, opts} -> "#{name}:#{opts[:git]}" end)
+
+              flags <> " --git-deps #{shell_escape(dep_str)}"
+          end
       end
 
-    "playbill init #{shell_escape(path)} #{shell_escape(notebook.name)}#{deps_flag}"
+    "playbill init #{shell_escape(path)} #{shell_escape(notebook.name)}#{deps_flags}"
   end
 
   defp entry_command(path, {:section, name}) do

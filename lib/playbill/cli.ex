@@ -30,7 +30,8 @@ defmodule Playbill.CLI do
   review. A verifier can re-execute all code cells and confirm outputs still match.
 
   Usage:
-    playbill init <file> <title> [--deps name:ver,...]  Create a new notebook
+    playbill init <file> <title> [--deps ...] [--path-deps ...] [--git-deps ...]
+                                                       Create a new notebook
     playbill section <file> <name>                       Add a section heading
     playbill note <file> [text]                          Append markdown (text or stdin)
     playbill code <file> [code]                          Add Elixir code cell (no execution)
@@ -49,9 +50,12 @@ defmodule Playbill.CLI do
   Init:
     Creates a new .livemd notebook file. Use --deps to add Hex dependencies to the
     setup cell (Mix.install). Dependency format is name:version, comma-separated.
-    Refuses to overwrite an existing file.
+    Use --path-deps for local path deps (name:path) and --git-deps for git deps
+    (name:url). Refuses to overwrite an existing file.
 
       $ playbill init demo.livemd "My Demo" --deps kino:~>0.18.0,vega_lite:~>0.1.0
+      $ playbill init demo.livemd "My Demo" --path-deps pentiment:/path/to/pentiment
+      $ playbill init demo.livemd "My Demo" --git-deps req:https://github.com/wojtekmach/req
 
   Exec:
     The "exec" command runs an Elixir code snippet, prints the captured output to
@@ -175,11 +179,17 @@ defmodule Playbill.CLI do
 
     case args do
       [file, title] ->
-        deps = parse_dep_string(opts[:deps])
+        deps =
+          parse_dep_string(opts[:deps]) ++
+            parse_path_dep_string(opts[:path_deps]) ++
+            parse_git_dep_string(opts[:git_deps])
+
         handle_result(Init.run(file, title, deps: deps))
 
       _ ->
-        error("usage: playbill init <file> <title> [--deps name:ver,...]")
+        error(
+          "usage: playbill init <file> <title> [--deps name:ver,...] [--path-deps name:path,...] [--git-deps name:url,...]"
+        )
     end
   end
 
@@ -304,6 +314,14 @@ defmodule Playbill.CLI do
     extract_opts(rest, Map.put(opts, :deps, value), positional)
   end
 
+  defp extract_opts(["--path-deps", value | rest], opts, positional) do
+    extract_opts(rest, Map.put(opts, :path_deps, value), positional)
+  end
+
+  defp extract_opts(["--git-deps", value | rest], opts, positional) do
+    extract_opts(rest, Map.put(opts, :git_deps, value), positional)
+  end
+
   defp extract_opts([arg | rest], opts, positional) do
     extract_opts(rest, opts, positional ++ [arg])
   end
@@ -321,6 +339,36 @@ defmodule Playbill.CLI do
       case String.split(dep, ":", parts: 2) do
         [name, version] -> {String.to_atom(name), version}
         [name] -> {String.to_atom(name), ">= 0.0.0"}
+      end
+    end)
+  end
+
+  defp parse_path_dep_string(nil), do: []
+
+  defp parse_path_dep_string(str) do
+    str
+    |> String.split(",", trim: true)
+    |> Enum.map(fn dep ->
+      dep = String.trim(dep)
+
+      case String.split(dep, ":", parts: 2) do
+        [name, path] -> {String.to_atom(name), [path: path]}
+        [name] -> raise "invalid path dep (expected name:path): #{name}"
+      end
+    end)
+  end
+
+  defp parse_git_dep_string(nil), do: []
+
+  defp parse_git_dep_string(str) do
+    str
+    |> String.split(",", trim: true)
+    |> Enum.map(fn dep ->
+      dep = String.trim(dep)
+
+      case String.split(dep, ":", parts: 2) do
+        [name, url] -> {String.to_atom(name), [git: url]}
+        [name] -> raise "invalid git dep (expected name:url): #{name}"
       end
     end)
   end

@@ -57,10 +57,7 @@ defmodule Playbill.Serializer do
   defp encode_title(name), do: ["# ", name]
 
   defp encode_setup(%{deps: deps, code: code}) do
-    install_lines =
-      Enum.map_join(deps, ",\n", fn {name, version} ->
-        "  {#{inspect(name)}, #{inspect(version)}}"
-      end)
+    install_lines = Enum.map_join(deps, ",\n", &Notebook.format_dep/1)
 
     install_code = "Mix.install([\n#{install_lines}\n])"
 
@@ -193,12 +190,16 @@ defmodule Playbill.Serializer do
   end
 
   defp extract_deps_from_install(code) do
-    # Match both {:bare_name, "ver"} and {:"quoted name", "ver"} forms.
-    # Bare atoms: [a-z_][\w@]*[?!]?  Quoted atoms: "..."
-    ~r/\{:("?)([^",}]+)\1,\s*"([^"]+)"\}/
+    # Single regex handles both version deps ({:name, "ver"}) and
+    # keyword deps ({:name, key: "val"}) via an optional key capture.
+    ~r/\{:("?)([^",}]+)\1,\s*(?:(\w+):\s*)?"([^"]+)"\}/
     |> Regex.scan(code)
-    |> Enum.map(fn [_, _quote, name, version] ->
-      {String.to_atom(name), version}
+    |> Enum.map(fn
+      [_, _quote, name, "", value] ->
+        {String.to_atom(name), value}
+
+      [_, _quote, name, key, value] ->
+        {String.to_atom(name), [{String.to_atom(key), value}]}
     end)
   end
 

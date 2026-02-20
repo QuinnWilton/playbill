@@ -54,6 +54,22 @@ defmodule PlaybillTest do
     end
   end
 
+  describe "Notebook.format_dep/1" do
+    test "formats version dep" do
+      assert Notebook.format_dep({:kino, "~> 0.18.0"}) == "  {:kino, \"~> 0.18.0\"}"
+    end
+
+    test "formats path dep" do
+      assert Notebook.format_dep({:pentiment, path: "/path/to/pentiment"}) ==
+               "  {:pentiment, path: \"/path/to/pentiment\"}"
+    end
+
+    test "formats git dep" do
+      assert Notebook.format_dep({:req, git: "https://github.com/wojtekmach/req"}) ==
+               "  {:req, git: \"https://github.com/wojtekmach/req\"}"
+    end
+  end
+
   describe "Serializer.encode/1" do
     test "encodes a minimal notebook" do
       nb = Notebook.new("Hello")
@@ -69,6 +85,33 @@ defmodule PlaybillTest do
 
       assert result =~ "Mix.install(["
       assert result =~ "{:kino, \"~> 0.18.0\"}"
+    end
+
+    test "encodes path dep without quoting the keyword" do
+      nb = Notebook.new("Demo", deps: [{:pentiment, [path: "/path/to/pentiment"]}])
+      result = Serializer.encode(nb)
+
+      assert result =~ "{:pentiment, path: \"/path/to/pentiment\"}"
+      refute result =~ "\"path:"
+    end
+
+    test "encodes git dep" do
+      nb = Notebook.new("Demo", deps: [{:req, [git: "https://github.com/foo/bar"]}])
+      result = Serializer.encode(nb)
+
+      assert result =~ "{:req, git: \"https://github.com/foo/bar\"}"
+    end
+
+    test "encodes mixed version and path deps" do
+      nb =
+        Notebook.new("Demo",
+          deps: [{:kino, "~> 0.18.0"}, {:pentiment, [path: "/path/to/pentiment"]}]
+        )
+
+      result = Serializer.encode(nb)
+
+      assert result =~ "{:kino, \"~> 0.18.0\"}"
+      assert result =~ "{:pentiment, path: \"/path/to/pentiment\"}"
     end
 
     test "encodes all entry types" do
@@ -106,6 +149,30 @@ defmodule PlaybillTest do
       assert decoded.name == nb.name
       assert decoded.setup.deps == nb.setup.deps
       assert decoded.entries == nb.entries
+    end
+
+    test "decode(encode(notebook)) preserves path deps" do
+      nb = Notebook.new("Path Test", deps: [{:pentiment, [path: "/path/to/pentiment"]}])
+
+      encoded = Serializer.encode(nb)
+      assert {:ok, decoded} = Serializer.decode(encoded)
+
+      assert decoded.setup.deps == [{:pentiment, [path: "/path/to/pentiment"]}]
+    end
+
+    test "decode(encode(notebook)) preserves mixed deps in order" do
+      deps = [
+        {:kino, "~> 0.18.0"},
+        {:pentiment, [path: "/path/to/pentiment"]},
+        {:req, [git: "https://github.com/foo/bar"]}
+      ]
+
+      nb = Notebook.new("Mixed", deps: deps)
+
+      encoded = Serializer.encode(nb)
+      assert {:ok, decoded} = Serializer.decode(encoded)
+
+      assert decoded.setup.deps == deps
     end
 
     test "decode(encode(notebook)) with no setup" do

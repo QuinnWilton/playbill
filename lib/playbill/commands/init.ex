@@ -30,6 +30,9 @@ defmodule Playbill.Commands.Init do
       {name, version} when is_atom(name) and is_binary(version) ->
         {name, version}
 
+      {name, opts} when is_atom(name) and is_list(opts) ->
+        {name, opts}
+
       dep when is_binary(dep) ->
         # Parse "kino:~> 0.18.0" or just "kino" (defaults to ">= 0.0.0").
         case String.split(dep, ":", parts: 2) do

@@ -37,6 +37,10 @@ defmodule Playbill.SerializerPropertyTest do
   end
 
   defp dep_gen do
+    one_of([version_dep_gen(), path_dep_gen(), git_dep_gen()])
+  end
+
+  defp version_dep_gen do
     gen all(
           name <- atom(:alphanumeric),
           major <- integer(0..9),
@@ -44,6 +48,29 @@ defmodule Playbill.SerializerPropertyTest do
           patch <- integer(0..30)
         ) do
       {name, "~> #{major}.#{minor}.#{patch}"}
+    end
+  end
+
+  defp path_dep_gen do
+    gen all(
+          name <- atom(:alphanumeric),
+          segments <-
+            list_of(string(:alphanumeric, min_length: 1, max_length: 10),
+              min_length: 1,
+              max_length: 4
+            )
+        ) do
+      {name, [path: "/" <> Enum.join(segments, "/")]}
+    end
+  end
+
+  defp git_dep_gen do
+    gen all(
+          name <- atom(:alphanumeric),
+          owner <- string(:alphanumeric, min_length: 1, max_length: 10),
+          repo <- string(:alphanumeric, min_length: 1, max_length: 10)
+        ) do
+      {name, [git: "https://github.com/#{owner}/#{repo}"]}
     end
   end
 

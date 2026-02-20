@@ -35,6 +35,32 @@ defmodule Playbill.CommandsTest do
       assert content =~ "{:kino, \"~> 0.18.0\"}"
     end
 
+    test "creates a notebook with path deps", %{tmp_dir: dir} do
+      path = Path.join(dir, "demo.livemd")
+
+      assert {:ok, _} =
+               Init.run(path, "Demo", deps: [{:pentiment, [path: "/path/to/pentiment"]}])
+
+      content = File.read!(path)
+      assert content =~ "{:pentiment, path: \"/path/to/pentiment\"}"
+      refute content =~ "\"path:"
+    end
+
+    test "creates a notebook with mixed deps", %{tmp_dir: dir} do
+      path = Path.join(dir, "demo.livemd")
+
+      deps = [
+        {:kino, "~> 0.18.0"},
+        {:pentiment, [path: "/path/to/pentiment"]}
+      ]
+
+      assert {:ok, _} = Init.run(path, "Demo", deps: deps)
+
+      content = File.read!(path)
+      assert content =~ "{:kino, \"~> 0.18.0\"}"
+      assert content =~ "{:pentiment, path: \"/path/to/pentiment\"}"
+    end
+
     test "refuses to overwrite existing file", %{tmp_dir: dir} do
       path = Path.join(dir, "demo.livemd")
       File.write!(path, "existing")
@@ -146,6 +172,33 @@ defmodule Playbill.CommandsTest do
       assert output =~ "playbill note"
       assert output =~ "playbill code"
     end
+
+    test "emits --path-deps for path deps", %{tmp_dir: dir} do
+      path = Path.join(dir, "extract_path.livemd")
+
+      deps = [
+        {:kino, "~> 0.18.0"},
+        {:pentiment, [path: "/path/to/pentiment"]}
+      ]
+
+      {:ok, _} = Init.run(path, "Extract Test", deps: deps)
+
+      assert {:ok, output} = Extract.run(path)
+      assert output =~ "--deps"
+      assert output =~ "kino:~> 0.18.0"
+      assert output =~ "--path-deps pentiment:/path/to/pentiment"
+    end
+
+    test "emits --git-deps for git deps", %{tmp_dir: dir} do
+      path = Path.join(dir, "extract_git.livemd")
+      deps = [{:req, [git: "https://github.com/foo/bar"]}]
+
+      {:ok, _} = Init.run(path, "Git Test", deps: deps)
+
+      assert {:ok, output} = Extract.run(path)
+      assert output =~ "--git-deps"
+      assert output =~ "req:https://github.com/foo/bar"
+    end
   end
 
   describe "CLI integration" do
@@ -162,6 +215,26 @@ defmodule Playbill.CommandsTest do
       {:ok, nb} = read_notebook(path)
       assert nb.name == "Workflow Test"
       assert length(nb.entries) == 3
+    end
+
+    test "init with --path-deps flag", %{tmp_dir: dir} do
+      path = Path.join(dir, "cli_path.livemd")
+
+      capture_io(fn ->
+        assert 0 ==
+                 Playbill.CLI.run([
+                   "init",
+                   path,
+                   "CLI Path Test",
+                   "--deps",
+                   "kino:~>0.18.0",
+                   "--path-deps",
+                   "pentiment:/path/to/pentiment"
+                 ])
+      end)
+
+      {:ok, nb} = read_notebook(path)
+      assert nb.setup.deps == [{:kino, "~>0.18.0"}, {:pentiment, [path: "/path/to/pentiment"]}]
     end
 
     test "--help returns 0" do
