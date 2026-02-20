@@ -1,7 +1,7 @@
 defmodule Playbill.CommandsTest do
   use ExUnit.Case, async: true
 
-  alias Playbill.Commands.{Init, Section, Note, Code, Mermaid, Pop, Show}
+  alias Playbill.Commands.{Init, Section, Note, Code, Mermaid, Pop, Show, Table, Extract}
   alias Playbill.Serializer
 
   @moduletag :tmp_dir
@@ -116,6 +116,33 @@ defmodule Playbill.CommandsTest do
     test "errors on missing file", %{tmp_dir: dir} do
       path = Path.join(dir, "nope.livemd")
       assert {:error, "file not found: " <> _} = Show.run(path)
+    end
+  end
+
+  describe "table" do
+    test "wraps code in Kino.DataTable.new/1", %{tmp_dir: dir} do
+      path = setup_notebook(dir, "Test")
+      assert {:ok, _} = Table.run(path, "[%{name: \"Alice\", age: 30}]")
+
+      {:ok, nb} = read_notebook(path)
+      [{:code, code}] = nb.entries
+      assert code =~ "Kino.DataTable.new()"
+      assert code =~ "%{name: \"Alice\", age: 30}"
+    end
+  end
+
+  describe "extract" do
+    test "emits command sequence to recreate notebook", %{tmp_dir: dir} do
+      path = setup_notebook(dir, "Test")
+      Section.run(path, "Intro")
+      Note.run(path, "Hello world.")
+      Code.run(path, "1 + 1")
+
+      assert {:ok, output} = Extract.run(path)
+      assert output =~ "playbill init"
+      assert output =~ "playbill section"
+      assert output =~ "playbill note"
+      assert output =~ "playbill code"
     end
   end
 
