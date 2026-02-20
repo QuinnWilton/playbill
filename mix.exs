@@ -40,9 +40,6 @@ defmodule Playbill.MixProject do
 
   defp deps do
     [
-      # CLI parsing
-      {:optimus, "~> 0.5"},
-
       # JSON encoding
       {:jason, "~> 1.4"},
 
