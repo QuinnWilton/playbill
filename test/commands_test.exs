@@ -1,6 +1,8 @@
 defmodule Playbill.CommandsTest do
   use ExUnit.Case, async: true
 
+  import ExUnit.CaptureIO
+
   alias Playbill.Commands.{Code, Extract, Init, Mermaid, Note, Pop, Section, Show, Table}
   alias Playbill.Serializer
 
@@ -150,10 +152,12 @@ defmodule Playbill.CommandsTest do
     test "init + section + code + show workflow", %{tmp_dir: dir} do
       path = Path.join(dir, "workflow.livemd")
 
-      assert 0 == Playbill.CLI.run(["init", path, "Workflow Test"])
-      assert 0 == Playbill.CLI.run(["section", path, "Step 1"])
-      assert 0 == Playbill.CLI.run(["code", path, "x = 42"])
-      assert 0 == Playbill.CLI.run(["note", path, "The answer is 42."])
+      capture_io(fn ->
+        assert 0 == Playbill.CLI.run(["init", path, "Workflow Test"])
+        assert 0 == Playbill.CLI.run(["section", path, "Step 1"])
+        assert 0 == Playbill.CLI.run(["code", path, "x = 42"])
+        assert 0 == Playbill.CLI.run(["note", path, "The answer is 42."])
+      end)
 
       {:ok, nb} = read_notebook(path)
       assert nb.name == "Workflow Test"
@@ -161,11 +165,13 @@ defmodule Playbill.CommandsTest do
     end
 
     test "--help returns 0" do
-      assert 0 == Playbill.CLI.run(["--help"])
+      output = capture_io(fn -> assert 0 == Playbill.CLI.run(["--help"]) end)
+      assert output =~ "playbill - Generate LiveBook notebooks"
     end
 
     test "--version returns 0" do
-      assert 0 == Playbill.CLI.run(["--version"])
+      output = capture_io(fn -> assert 0 == Playbill.CLI.run(["--version"]) end)
+      assert output =~ "0.1.0"
     end
   end
 
