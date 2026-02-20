@@ -32,9 +32,18 @@ defmodule Playbill.Serializer do
         setup -> parts ++ ["\n\n", encode_setup(setup)]
       end
 
-    parts =
-      Enum.reduce(notebook.entries, parts, fn entry, acc ->
-        acc ++ ["\n\n", encode_entry(entry)]
+    {parts, _prev} =
+      Enum.reduce(notebook.entries, {parts, nil}, fn entry, {acc, prev} ->
+        separator =
+          case {prev, entry} do
+            {{:markdown, _}, {:markdown, _}} ->
+              "\n\n<!-- livebook:{\"break_markdown\":true} -->\n\n"
+
+            _ ->
+              "\n\n"
+          end
+
+        {acc ++ [separator, encode_entry(entry)], entry}
       end)
 
     parts ++ ["\n"]
@@ -186,12 +195,13 @@ defmodule Playbill.Serializer do
   end
 
   defp extract_deps_from_install(code) do
-    case Regex.scan(~r/\{:(\w+),\s*"([^"]+)"\}/, code) do
-      matches ->
-        Enum.map(matches, fn [_, name, version] ->
-          {String.to_atom(name), version}
-        end)
-    end
+    # Match both {:bare_name, "ver"} and {:"quoted name", "ver"} forms.
+    # Bare atoms: [a-z_][\w@]*[?!]?  Quoted atoms: "..."
+    ~r/\{:("?)([^",}]+)\1,\s*"([^"]+)"\}/
+    |> Regex.scan(code)
+    |> Enum.map(fn [_, _quote, name, version] ->
+      {String.to_atom(name), version}
+    end)
   end
 
   defp parse_entries(lines), do: parse_entries(lines, [])
@@ -202,6 +212,10 @@ defmodule Playbill.Serializer do
 
   defp parse_entries(["## " <> name | rest], acc) do
     parse_entries(skip_blanks(rest), [{:section, name} | acc])
+  end
+
+  defp parse_entries(["<!-- livebook:{\"break_markdown\":true} -->" | rest], acc) do
+    parse_entries(skip_blanks(rest), acc)
   end
 
   defp parse_entries(["<!-- livebook:{\"output\":true} -->" | rest], acc) do
