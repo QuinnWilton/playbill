@@ -1,0 +1,156 @@
+defmodule Playbill.CommandsTest do
+  use ExUnit.Case, async: true
+
+  alias Playbill.Commands.{Init, Section, Note, Code, Mermaid, Pop, Show}
+  alias Playbill.Serializer
+
+  @moduletag :tmp_dir
+
+  describe "init" do
+    test "creates a new notebook file", %{tmp_dir: dir} do
+      path = Path.join(dir, "demo.livemd")
+      assert {:ok, _} = Init.run(path, "My Demo")
+      assert File.exists?(path)
+
+      content = File.read!(path)
+      assert content =~ "# My Demo"
+    end
+
+    test "creates a notebook with deps", %{tmp_dir: dir} do
+      path = Path.join(dir, "demo.livemd")
+      assert {:ok, _} = Init.run(path, "Demo", deps: [{:kino, "~> 0.18.0"}])
+
+      content = File.read!(path)
+      assert content =~ "Mix.install(["
+      assert content =~ "{:kino, \"~> 0.18.0\"}"
+    end
+
+    test "creates a notebook with string deps", %{tmp_dir: dir} do
+      path = Path.join(dir, "demo.livemd")
+      assert {:ok, _} = Init.run(path, "Demo", deps: ["kino:~> 0.18.0"])
+
+      content = File.read!(path)
+      assert content =~ "{:kino, \"~> 0.18.0\"}"
+    end
+
+    test "refuses to overwrite existing file", %{tmp_dir: dir} do
+      path = Path.join(dir, "demo.livemd")
+      File.write!(path, "existing")
+      assert {:error, "file already exists: " <> _} = Init.run(path, "Demo")
+    end
+  end
+
+  describe "section" do
+    test "adds a section to an existing notebook", %{tmp_dir: dir} do
+      path = setup_notebook(dir, "Test")
+      assert {:ok, _} = Section.run(path, "Introduction")
+
+      {:ok, nb} = read_notebook(path)
+      assert nb.entries == [{:section, "Introduction"}]
+    end
+  end
+
+  describe "note" do
+    test "adds markdown text", %{tmp_dir: dir} do
+      path = setup_notebook(dir, "Test")
+      assert {:ok, _} = Note.run(path, "Hello **world**.")
+
+      {:ok, nb} = read_notebook(path)
+      assert nb.entries == [{:markdown, "Hello **world**."}]
+    end
+  end
+
+  describe "code" do
+    test "adds a code cell", %{tmp_dir: dir} do
+      path = setup_notebook(dir, "Test")
+      assert {:ok, _} = Code.run(path, "IO.puts(\"hello\")")
+
+      {:ok, nb} = read_notebook(path)
+      assert nb.entries == [{:code, "IO.puts(\"hello\")"}]
+    end
+  end
+
+  describe "mermaid" do
+    test "wraps diagram in Kino.Mermaid.new/1", %{tmp_dir: dir} do
+      path = setup_notebook(dir, "Test")
+      diagram = "graph TD\n  A --> B"
+      assert {:ok, _} = Mermaid.run(path, diagram)
+
+      {:ok, nb} = read_notebook(path)
+      [{:code, code}] = nb.entries
+      assert code =~ "Kino.Mermaid.new"
+      assert code =~ "graph TD"
+      assert code =~ "A --> B"
+    end
+  end
+
+  describe "pop" do
+    test "removes the last entry", %{tmp_dir: dir} do
+      path = setup_notebook(dir, "Test")
+      Code.run(path, "first")
+      Code.run(path, "second")
+      assert {:ok, _} = Pop.run(path)
+
+      {:ok, nb} = read_notebook(path)
+      assert nb.entries == [{:code, "first"}]
+    end
+
+    test "errors on empty notebook", %{tmp_dir: dir} do
+      path = setup_notebook(dir, "Test")
+      assert {:error, "notebook has no entries to remove"} = Pop.run(path)
+    end
+  end
+
+  describe "show" do
+    test "returns the notebook contents", %{tmp_dir: dir} do
+      path = setup_notebook(dir, "Test")
+      Section.run(path, "Intro")
+      Code.run(path, "1 + 1")
+
+      assert {:ok, content} = Show.run(path)
+      assert content =~ "# Test"
+      assert content =~ "## Intro"
+      assert content =~ "1 + 1"
+    end
+
+    test "errors on missing file", %{tmp_dir: dir} do
+      path = Path.join(dir, "nope.livemd")
+      assert {:error, "file not found: " <> _} = Show.run(path)
+    end
+  end
+
+  describe "CLI integration" do
+    test "init + section + code + show workflow", %{tmp_dir: dir} do
+      path = Path.join(dir, "workflow.livemd")
+
+      assert 0 == Playbill.CLI.run(["init", path, "Workflow Test"])
+      assert 0 == Playbill.CLI.run(["section", path, "Step 1"])
+      assert 0 == Playbill.CLI.run(["code", path, "x = 42"])
+      assert 0 == Playbill.CLI.run(["note", path, "The answer is 42."])
+
+      {:ok, nb} = read_notebook(path)
+      assert nb.name == "Workflow Test"
+      assert length(nb.entries) == 3
+    end
+
+    test "--help returns 0" do
+      assert 0 == Playbill.CLI.run(["--help"])
+    end
+
+    test "--version returns 0" do
+      assert 0 == Playbill.CLI.run(["--version"])
+    end
+  end
+
+  # --- Helpers ---
+
+  defp setup_notebook(dir, name) do
+    path = Path.join(dir, "test.livemd")
+    {:ok, _} = Init.run(path, name)
+    path
+  end
+
+  defp read_notebook(path) do
+    path |> File.read!() |> Serializer.decode()
+  end
+end
